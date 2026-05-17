@@ -6,11 +6,19 @@ import re
 import shutil
 import socket
 import subprocess
+import threading
+import time
 
 try:
     import psutil
 except ImportError:  # pragma: no cover - deployment dependency fallback
     psutil = None
+
+
+_SYSTEM_CACHE_TTL_SECONDS = 2.0
+_SYSTEM_CACHE_LOCK = threading.Lock()
+_SYSTEM_CACHE_DATA = None
+_SYSTEM_CACHE_TIME = 0.0
 
 
 def _now():
@@ -145,3 +153,38 @@ def get_system_stats():
         },
         "network": _network(),
     }
+
+
+def get_cached_system_stats(ttl_seconds=_SYSTEM_CACHE_TTL_SECONDS):
+    global _SYSTEM_CACHE_DATA, _SYSTEM_CACHE_TIME
+
+    now = time.monotonic()
+    if _SYSTEM_CACHE_DATA is not None and now - _SYSTEM_CACHE_TIME < ttl_seconds:
+        return _with_cache_meta(_SYSTEM_CACHE_DATA, now, True)
+
+    with _SYSTEM_CACHE_LOCK:
+        now = time.monotonic()
+        if _SYSTEM_CACHE_DATA is not None and now - _SYSTEM_CACHE_TIME < ttl_seconds:
+            return _with_cache_meta(_SYSTEM_CACHE_DATA, now, True)
+
+        try:
+            data = get_system_stats()
+            _SYSTEM_CACHE_DATA = data
+            _SYSTEM_CACHE_TIME = time.monotonic()
+            return _with_cache_meta(data, _SYSTEM_CACHE_TIME, False)
+        except Exception:
+            if _SYSTEM_CACHE_DATA is not None:
+                cached = _with_cache_meta(_SYSTEM_CACHE_DATA, time.monotonic(), True)
+                cached["cache"]["stale"] = True
+                return cached
+            raise
+
+
+def _with_cache_meta(data, now, hit):
+    payload = dict(data)
+    payload["cache"] = {
+        "hit": hit,
+        "ttl_seconds": _SYSTEM_CACHE_TTL_SECONDS,
+        "age_ms": int(max(0.0, now - _SYSTEM_CACHE_TIME) * 1000) if _SYSTEM_CACHE_TIME else 0,
+    }
+    return payload

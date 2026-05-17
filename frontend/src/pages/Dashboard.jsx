@@ -17,11 +17,11 @@ export default function Dashboard({ system, weather, picoclaw, core, samples, on
           <div>
             <span className="eyebrow">Today</span>
             <h2>小睦的 Nano 小屋</h2>
-            <p>天气、Pico 和系统状态都放在这里。安静一点，也清楚一点。</p>
+            <p>演出已经开始...请欣赏————人偶永不停息的工作</p>
           </div>
           <button className="soft-button" onClick={() => onNavigate("weather")}>查看天气</button>
         </section>
-        <WeatherCard weather={weather} />
+        <WeatherCard weather={weather} variant="medium" />
         <div className="page-grid compact-grid">
           <MetricCard index="" label="CPU" value={system?.cpu?.percent} unit="%" percent={system?.cpu?.percent} note={`${system?.cpu?.cores || "--"} cores`} />
           <MetricCard index="" label="Memory" value={mem?.percent} unit="%" percent={mem?.percent} note={`${mem?.used_mb || "--"} / ${mem?.total_mb || "--"} MB`} />

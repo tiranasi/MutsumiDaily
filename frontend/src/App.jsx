@@ -34,6 +34,7 @@ export default function App() {
   }, []);
 
   const refreshSystem = useCallback(async () => {
+    if (document.hidden) return;
     const data = await getSystem();
     setSystem(data);
     setSamples((current) => [
@@ -48,12 +49,19 @@ export default function App() {
   }, []);
 
   const refreshPicoclaw = useCallback(async () => {
-    const [status, document, list] = await Promise.allSettled([getPicoclawStatus(), getPicoclawCore(), getDocuments()]);
+    if (document.hidden) return;
+    const [status, list] = await Promise.allSettled([getPicoclawStatus(), getDocuments()]);
     if (status.status === "fulfilled") setPicoclaw(status.value);
-    if (document.status === "fulfilled") setCore(document.value);
-    if (document.status === "rejected") setCore(document.reason.data || { exists: false, error: document.reason.message });
     if (list.status === "fulfilled") setDocuments(list.value.documents || []);
   }, []);
+
+  const refreshCurrentDocument = useCallback(async () => {
+    try {
+      setCore(activeDocId === "picoclaw_core" ? await getPicoclawCore() : await getDocument(activeDocId));
+    } catch (error) {
+      setCore(error.data || { id: activeDocId, exists: false, error: error.message });
+    }
+  }, [activeDocId]);
 
   const openDocument = useCallback(async (docId) => {
     setActiveDocId(docId);
@@ -65,6 +73,7 @@ export default function App() {
   }, []);
 
   const refreshWeather = useCallback(async () => {
+    if (document.hidden) return;
     try {
       setWeather(await getWeather());
     } catch (error) {
@@ -87,27 +96,40 @@ export default function App() {
     refreshWeather().catch(() => {});
     refreshPicoclaw().catch(() => {});
     refreshSettings().catch(() => {});
-    const systemTimer = window.setInterval(() => refreshSystem().catch(() => {}), settings?.system_refresh_interval || 1000);
+    const onVisible = () => {
+      if (!document.hidden) {
+        refreshSystem().catch(() => {});
+        refreshWeather().catch(() => {});
+        refreshPicoclaw().catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const systemTimer = window.setInterval(() => refreshSystem().catch(() => {}), settings?.system_refresh_interval || 2000);
     const weatherTimer = window.setInterval(() => refreshWeather().catch(() => {}), settings?.weather_refresh_interval || 1800000);
-    const picoclawTimer = window.setInterval(() => refreshPicoclaw().catch(() => {}), 5000);
+    const picoclawTimer = window.setInterval(() => refreshPicoclaw().catch(() => {}), 10000);
     return () => {
+      document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(systemTimer);
       window.clearInterval(weatherTimer);
       window.clearInterval(picoclawTimer);
     };
   }, [refreshPicoclaw, refreshSettings, refreshSystem, refreshWeather, settings?.system_refresh_interval, settings?.weather_refresh_interval]);
 
+  useEffect(() => {
+    refreshCurrentDocument().catch(() => {});
+  }, [refreshCurrentDocument]);
+
   const content = useMemo(() => {
     if (active === "system") return <System system={system} samples={samples} onRefresh={refreshSystem} />;
     if (active === "weather") return <Weather weather={weather} onSaveLocation={async (payload) => { await setWeatherLocation(payload); await refreshWeather(); await refreshSettings(); }} />;
     if (active === "picoclaw") return <Picoclaw picoclaw={picoclaw} core={core} onRefresh={refreshPicoclaw} onOpenDocs={() => navigate("docs")} />;
-    if (active === "docs") return <Docs core={core} documents={documents} activeDocId={activeDocId} onSelectDoc={openDocument} onRefresh={refreshPicoclaw} />;
+    if (active === "docs") return <Docs core={core} documents={documents} activeDocId={activeDocId} onSelectDoc={openDocument} onRefresh={refreshCurrentDocument} />;
     if (active === "settings") return <Settings settings={settings} onSave={async (payload) => { setSettings(await saveSettings(payload)); await refreshWeather(); await refreshPicoclaw(); }} />;
     return <Dashboard system={system} weather={weather} picoclaw={picoclaw} core={core} samples={samples} onNavigate={navigate} />;
   }, [active, activeDocId, core, documents, navigate, openDocument, picoclaw, refreshPicoclaw, refreshSettings, refreshSystem, refreshWeather, samples, settings, system, weather]);
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${active === "dashboard" ? "dashboard-mode" : ""}`}>
       <TopBar activePage={active} system={system} />
       <div className="workspace">
         <SideNav active={active} onChange={navigate} />

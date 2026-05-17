@@ -5,7 +5,7 @@ from config import Config
 from modules.picoclaw_docs import PicoclawDocs
 from modules.picoclaw_status import PicoclawStatus
 from modules.settings import SettingsStore
-from modules.system_stats import get_system_stats
+from modules.system_stats import get_cached_system_stats
 from modules.weather import WeatherService
 
 
@@ -24,7 +24,7 @@ def create_app():
 
     @app.get("/api/system")
     def system():
-        return jsonify(get_system_stats())
+        return jsonify(get_cached_system_stats())
 
     @app.get("/api/weather")
     def weather_current():
@@ -51,7 +51,7 @@ def create_app():
     @app.get("/api/picoclaw/health")
     @app.get("/api/picoclaw/ready")
     def picoclaw_status():
-        return jsonify(picoclaw.get_status())
+        return jsonify(picoclaw.get_cached_status())
 
     @app.get("/api/docs")
     def list_docs():

@@ -53,8 +53,11 @@ class SettingsStore:
         }
         current = self.get_settings()
         missing = {key: value for key, value in defaults.items() if key not in current}
-        if missing:
-            self.update_settings(missing)
+        updates = dict(missing)
+        if _safe_int(current.get("system_refresh_interval", defaults["system_refresh_interval"])) < defaults["system_refresh_interval"]:
+            updates["system_refresh_interval"] = defaults["system_refresh_interval"]
+        if updates:
+            self.update_settings(updates)
 
     def get_settings(self):
         with self._connect() as conn:
@@ -107,3 +110,10 @@ class SettingsStore:
                 (location_key, json.dumps(data, ensure_ascii=False), now),
             )
         return now
+
+
+def _safe_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
