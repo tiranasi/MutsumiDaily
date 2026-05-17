@@ -1,0 +1,14 @@
+[Unit]
+Description=MutsumiDaily Backend
+After=network.target
+
+[Service]
+WorkingDirectory=/mnt/sd64/projects/MutsumiDaily/backend
+EnvironmentFile=/mnt/sd64/projects/MutsumiDaily/deploy/mutsumi-daily.env
+ExecStart=/mnt/sd64/projects/MutsumiDaily/backend/venv/bin/python app.py
+Restart=always
+RestartSec=5
+User=nvidia
+
+[Install]
+WantedBy=multi-user.target
